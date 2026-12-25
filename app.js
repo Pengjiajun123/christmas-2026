@@ -20,40 +20,452 @@
   const soundIconOff = document.getElementById('sound-icon-off');
 
   // =========================================================================
-  // Web Audio Synthesizer (Festive Chimes & Soft Peel Swoosh — Zero Assets)
+  // Web Audio Christmas Song & Festive Chimes Synthesizer (Zero External Files)
+  // Plays polyphonic Celesta / Music-Box + Warm Harp + Soft Pad + Sleigh Bells
+  // Medley: "Jingle Bells (铃儿响叮当)" & "We Wish You a Merry Christmas (祝你圣诞快乐)"
   // =========================================================================
+  const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+
+  // Jingle Bells (G Major, 4/4, sparkling music-box arrangement)
+  // Each step: { b: durationInBeats, m: melodyMidi (or null), c: chordMidiArray (optional), bell: bool }
+  const SONG_JINGLE_BELLS = {
+    bpm: 124,
+    notes: [
+      // Bar 1-4: Jingle bells, jingle bells, jingle all the way
+      { b: 1, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 83 },
+      { b: 2, m: 83, c: [62, 67, 71], bell: true },
+      { b: 1, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 83 },
+      { b: 2, m: 83, c: [62, 67, 71], bell: true },
+      { b: 1, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 86 },
+      { b: 1.5, m: 79, c: [59, 62, 67], bell: true },
+      { b: 0.5, m: 81 },
+      { b: 2, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 2, m: null, c: [62, 67, 74] },
+
+      // Bar 5-8: Oh what fun it is to ride in a one-horse open sleigh
+      { b: 1, m: 84, c: [60, 64, 67, 72], bell: true },
+      { b: 1, m: 84 },
+      { b: 1.5, m: 84, c: [64, 67, 72], bell: true },
+      { b: 0.5, m: 84 },
+      { b: 1, m: 84, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 83 },
+      { b: 1, m: 83, c: [62, 67, 71], bell: true },
+      { b: 0.5, m: 83 },
+      { b: 0.5, m: 83 },
+      { b: 1, m: 83, c: [57, 64, 69, 73], bell: true },
+      { b: 1, m: 81 },
+      { b: 1, m: 81, c: [64, 69], bell: true },
+      { b: 1, m: 83 },
+      { b: 2, m: 81, c: [50, 62, 66, 69], bell: true },
+      { b: 2, m: 86, c: [62, 66, 72], bell: true },
+
+      // Bar 9-12: Jingle bells, jingle bells, jingle all the way
+      { b: 1, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 83 },
+      { b: 2, m: 83, c: [62, 67, 71], bell: true },
+      { b: 1, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 83 },
+      { b: 2, m: 83, c: [62, 67, 71], bell: true },
+      { b: 1, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 86 },
+      { b: 1.5, m: 79, c: [59, 62, 67], bell: true },
+      { b: 0.5, m: 81 },
+      { b: 2, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 2, m: null, c: [62, 67, 74] },
+
+      // Bar 13-16: Oh what fun it is to ride in a one-horse open sleigh!
+      { b: 1, m: 84, c: [60, 64, 67, 72], bell: true },
+      { b: 1, m: 84 },
+      { b: 1.5, m: 84, c: [64, 67, 72], bell: true },
+      { b: 0.5, m: 84 },
+      { b: 1, m: 84, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 83 },
+      { b: 1, m: 83, c: [62, 67, 71], bell: true },
+      { b: 0.5, m: 83 },
+      { b: 0.5, m: 83 },
+      { b: 1, m: 86, c: [50, 62, 66, 72], bell: true },
+      { b: 1, m: 86 },
+      { b: 1, m: 84, c: [62, 66, 69], bell: true },
+      { b: 1, m: 81 },
+      { b: 3, m: 79, c: [55, 59, 62, 67, 71], bell: true },
+      { b: 1, m: null }
+    ]
+  };
+
+  // We Wish You a Merry Christmas (G Major, 3/4 cozy winter waltz)
+  const SONG_MERRY_CHRISTMAS = {
+    bpm: 122,
+    notes: [
+      // Pickup: We
+      { b: 1, m: 74 },
+      // Bar 1-2: wish you a Merry Christmas, We
+      { b: 1, m: 79, c: [55, 62, 67, 71], bell: true },
+      { b: 0.5, m: 79 },
+      { b: 0.5, m: 81 },
+      { b: 0.5, m: 79 },
+      { b: 0.5, m: 78 },
+      { b: 1, m: 76, c: [60, 64, 67, 72], bell: true },
+      { b: 1, m: 76 },
+      { b: 1, m: 76 },
+      // Bar 3-4: wish you a Merry Christmas, We
+      { b: 1, m: 81, c: [57, 64, 69, 72], bell: true },
+      { b: 0.5, m: 81 },
+      { b: 0.5, m: 83 },
+      { b: 0.5, m: 81 },
+      { b: 0.5, m: 79 },
+      { b: 1, m: 78, c: [50, 62, 66, 69], bell: true },
+      { b: 1, m: 74 },
+      { b: 1, m: 74 },
+      // Bar 5-6: wish you a Merry Christmas and a
+      { b: 1, m: 83, c: [59, 63, 66, 71], bell: true },
+      { b: 0.5, m: 83 },
+      { b: 0.5, m: 84 },
+      { b: 0.5, m: 83 },
+      { b: 0.5, m: 81 },
+      { b: 1, m: 79, c: [52, 59, 64, 67], bell: true },
+      { b: 1, m: 76 },
+      { b: 0.5, m: 74 },
+      { b: 0.5, m: 74 },
+      // Bar 7-8: Happy New Year! Good
+      { b: 1, m: 76, c: [60, 64, 67] },
+      { b: 1, m: 81, c: [57, 64, 69] },
+      { b: 1, m: 78, c: [50, 62, 66, 72] },
+      { b: 2, m: 79, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 74 },
+      // Bar 9-12: tidings we bring to you and your kin, Good
+      { b: 1, m: 79, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 79 },
+      { b: 1, m: 79 },
+      { b: 2, m: 78, c: [50, 62, 66, 69], bell: true },
+      { b: 1, m: 78 },
+      { b: 1, m: 79, c: [52, 59, 64, 67], bell: true },
+      { b: 1, m: 78 },
+      { b: 1, m: 76, c: [57, 64, 69] },
+      { b: 2, m: 74, c: [50, 62, 66, 69], bell: true },
+      { b: 1, m: 81 },
+      // Bar 13-16: tidings for Christmas and a Happy New Year!
+      { b: 1, m: 83, c: [55, 62, 67, 71], bell: true },
+      { b: 1, m: 81 },
+      { b: 1, m: 79, c: [52, 59, 64, 67] },
+      { b: 1, m: 86, c: [50, 62, 66, 69], bell: true },
+      { b: 1, m: 74 },
+      { b: 0.5, m: 74 },
+      { b: 0.5, m: 74 },
+      { b: 1, m: 76, c: [60, 64, 67] },
+      { b: 1, m: 81, c: [57, 64, 69] },
+      { b: 1, m: 78, c: [50, 62, 66, 72] },
+      { b: 3, m: 79, c: [55, 59, 62, 67, 71], bell: true },
+      { b: 1, m: null }
+    ]
+  };
+
   class FestiveAudio {
     constructor() {
       this.ctx = null;
+      this.master = null;
+      this.musicBus = null;
+      this.fxBus = null;
       this.enabled = true;
+
+      // Sequencer state
+      this.isPlaying = false;
+      this.playlist = [SONG_JINGLE_BELLS, SONG_MERRY_CHRISTMAS];
+      this.songIdx = 0;
+      this.noteIdx = 0;
+      this.nextNoteTime = 0;
+      this.schedulerId = null;
+      this.warmPadMode = false;
     }
 
     ensure() {
       if (!this.enabled) return null;
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
+        if (!AudioCtx) return null;
+        const ac = new AudioCtx();
+        this.ctx = ac;
+
+        // Master output with gentle warm low-pass filter
+        const master = ac.createGain();
+        master.gain.value = 0.88;
+        const warmFilter = ac.createBiquadFilter();
+        warmFilter.type = 'lowpass';
+        warmFilter.frequency.value = 5400;
+        master.connect(warmFilter);
+        warmFilter.connect(ac.destination);
+        this.master = master;
+
+        // Subtle snowy-night delay/reverb shimmer bus
+        const delay = ac.createDelay(0.6);
+        delay.delayTime.value = 0.24;
+        const delayFilter = ac.createBiquadFilter();
+        delayFilter.type = 'lowpass';
+        delayFilter.frequency.value = 2200;
+        const feedback = ac.createGain();
+        feedback.gain.value = 0.25;
+        const wet = ac.createGain();
+        wet.gain.value = 0.24;
+
+        delay.connect(delayFilter);
+        delayFilter.connect(feedback);
+        feedback.connect(delay);
+        delayFilter.connect(wet);
+        wet.connect(master);
+
+        this.musicBus = ac.createGain();
+        this.musicBus.gain.value = 0.82;
+        this.musicBus.connect(master);
+        this.musicBus.connect(delay);
+
+        this.fxBus = ac.createGain();
+        this.fxBus.gain.value = 0.9;
+        this.fxBus.connect(master);
+        this.fxBus.connect(delay);
       }
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
+      // iOS Safari / WeChat WebView silent-buffer unlock inside first user gesture
+      if (this.ctx && !this._unlocked) {
+        try {
+          const b = this.ctx.createBuffer(1, 1, 22050);
+          const s = this.ctx.createBufferSource();
+          s.buffer = b;
+          s.connect(this.ctx.destination);
+          s.start(0);
+          this._unlocked = true;
+        } catch (_) {}
+      }
       return this.ctx;
+    }
+
+    updateButtonVisual() {
+      soundIconOn.classList.toggle('hidden', !this.enabled);
+      soundIconOff.classList.toggle('hidden', this.enabled);
+      soundBtn.setAttribute('aria-pressed', String(this.enabled));
+      soundBtn.classList.toggle('playing', this.enabled && this.isPlaying);
     }
 
     toggle() {
       this.enabled = !this.enabled;
-      soundIconOn.classList.toggle('hidden', !this.enabled);
-      soundIconOff.classList.toggle('hidden', this.enabled);
-      soundBtn.setAttribute('aria-pressed', String(this.enabled));
-      if (this.enabled) {
-        this.ensure();
-        this.playBell(880, 0.14, 0.08);
+      if (!this.enabled) {
+        if (this.musicBus && this.ctx) {
+          this.musicBus.gain.cancelScheduledValues(this.ctx.currentTime);
+          this.musicBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
+        }
+        this.stopSongScheduler(false);
+      } else {
+        const ac = this.ensure();
+        if (ac && this.musicBus) {
+          this.musicBus.gain.cancelScheduledValues(ac.currentTime);
+          this.musicBus.gain.setTargetAtTime(0.82, ac.currentTime, 0.08);
+        }
+        if (state.phase === 'tree' || state.phase === 'morph' || state.phase === 'poem') {
+          this.startChristmasSong(state.phase === 'poem' ? 1 : 0, state.phase === 'poem');
+        } else {
+          this.playBell(880, 0.25, 0.06);
+        }
+      }
+      this.updateButtonVisual();
+    }
+
+    // ---- Instruments ----
+    playCelesta(freq, startTime, duration, volume = 0.085) {
+      const ac = this.ctx;
+      if (!ac || !this.musicBus) return;
+      const dur = Math.max(0.28, duration);
+
+      // Pure music-box fundamental
+      const osc1 = ac.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, startTime);
+
+      // Warm celesta 2nd harmonic
+      const osc2 = ac.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+      // Delicate crystalline tine ping (4th harmonic, brief)
+      const osc3 = ac.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * 4.006, startTime);
+
+      const g1 = ac.createGain();
+      g1.gain.setValueAtTime(0.0001, startTime);
+      g1.gain.linearRampToValueAtTime(volume, startTime + 0.009);
+      g1.gain.exponentialRampToValueAtTime(volume * 0.42, startTime + dur * 0.45);
+      g1.gain.exponentialRampToValueAtTime(0.0001, startTime + dur + 0.35);
+
+      const g2 = ac.createGain();
+      g2.gain.setValueAtTime(0.0001, startTime);
+      g2.gain.linearRampToValueAtTime(volume * 0.19, startTime + 0.008);
+      g2.gain.exponentialRampToValueAtTime(0.0001, startTime + dur * 0.65);
+
+      const g3 = ac.createGain();
+      g3.gain.setValueAtTime(0.0001, startTime);
+      g3.gain.linearRampToValueAtTime(volume * 0.065, startTime + 0.004);
+      g3.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.11);
+
+      osc1.connect(g1); g1.connect(this.musicBus);
+      osc2.connect(g2); g2.connect(this.musicBus);
+      osc3.connect(g3); g3.connect(this.musicBus);
+
+      const end = startTime + dur + 0.4;
+      osc1.start(startTime); osc1.stop(end);
+      osc2.start(startTime); osc2.stop(end);
+      osc3.start(startTime); osc3.stop(startTime + 0.14);
+    }
+
+    playChordArp(midiNotes, startTime, duration, warmPad = false) {
+      const ac = this.ctx;
+      if (!ac || !this.musicBus || !midiNotes || !midiNotes.length) return;
+
+      midiNotes.forEach((m, i) => {
+        const t = startTime + i * 0.036;
+        const freq = midiToFreq(m);
+        const osc = ac.createOscillator();
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+
+        const filt = ac.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = warmPad ? 1350 : 1650;
+
+        const g = ac.createGain();
+        const peak = (i === 0 ? 0.044 : 0.028) * (warmPad ? 1.15 : 0.92);
+        const tail = Math.max(0.7, duration + 0.45);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(peak, t + 0.022);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+
+        osc.connect(filt);
+        filt.connect(g);
+        g.connect(this.musicBus);
+        osc.start(t);
+        osc.stop(t + tail + 0.05);
+      });
+
+      // Extra cozy velvet string-pad undertone during the Stage 3 night tree
+      if (warmPad && midiNotes.length >= 2) {
+        const padNotes = [midiNotes[0], midiNotes[midiNotes.length - 1]];
+        padNotes.forEach((m) => {
+          const osc = ac.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(midiToFreq(m), startTime);
+          const g = ac.createGain();
+          const padDur = Math.max(1.1, duration + 0.55);
+          g.gain.setValueAtTime(0.0001, startTime);
+          g.gain.linearRampToValueAtTime(0.017, startTime + 0.25);
+          g.gain.exponentialRampToValueAtTime(0.0001, startTime + padDur);
+          osc.connect(g);
+          g.connect(this.musicBus);
+          osc.start(startTime);
+          osc.stop(startTime + padDur + 0.06);
+        });
       }
     }
 
-    playBell(freq, duration = 0.5, volume = 0.08, delay = 0) {
+    playSleighBellTick(startTime) {
+      const ac = this.ctx;
+      if (!ac || !this.musicBus) return;
+      // Soft metallic jingle shimmer (dual high inharmonic sine pings + whisper)
+      [5870, 7420, 9140].forEach((f, idx) => {
+        const osc = ac.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, startTime);
+        const g = ac.createGain();
+        const amp = idx === 0 ? 0.0085 : 0.0055;
+        g.gain.setValueAtTime(0.0001, startTime);
+        g.gain.linearRampToValueAtTime(amp, startTime + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.14 + idx * 0.03);
+        osc.connect(g);
+        g.connect(this.musicBus);
+        osc.start(startTime);
+        osc.stop(startTime + 0.22);
+      });
+    }
+
+    // ---- Christmas Song Scheduler (Lookahead) ----
+    startChristmasSong(startSongIdx = 0, warmPad = false, delaySec = 0.25) {
+      this.warmPadMode = warmPad;
+      if (!this.enabled) {
+        this.isPlaying = false;
+        this.updateButtonVisual();
+        return;
+      }
       const ac = this.ensure();
       if (!ac) return;
+
+      this.stopSongScheduler(false);
+      this.songIdx = startSongIdx % this.playlist.length;
+      this.noteIdx = 0;
+      this.isPlaying = true;
+      this.nextNoteTime = ac.currentTime + delaySec;
+
+      if (this.musicBus) {
+        this.musicBus.gain.cancelScheduledValues(ac.currentTime);
+        this.musicBus.gain.setValueAtTime(0.001, ac.currentTime);
+        this.musicBus.gain.linearRampToValueAtTime(0.84, ac.currentTime + 0.45);
+      }
+
+      this.schedulerId = setInterval(() => this.scheduleAhead(), 75);
+      this.scheduleAhead();
+      this.updateButtonVisual();
+    }
+
+    scheduleAhead() {
+      if (!this.isPlaying || !this.enabled || !this.ctx) return;
+      const ac = this.ctx;
+      const lookahead = 0.24;
+
+      while (this.nextNoteTime < ac.currentTime + lookahead) {
+        const song = this.playlist[this.songIdx];
+        const step = song.notes[this.noteIdx];
+        const secPerBeat = 60 / song.bpm;
+        const dur = step.b * secPerBeat;
+
+        if (step.m !== null && step.m !== undefined) {
+          this.playCelesta(midiToFreq(step.m), this.nextNoteTime, dur * 1.15, 0.088);
+        }
+        if (step.c) {
+          this.playChordArp(step.c, this.nextNoteTime, dur * 1.6, this.warmPadMode);
+        }
+        if (step.bell) {
+          this.playSleighBellTick(this.nextNoteTime);
+        }
+
+        this.nextNoteTime += dur;
+        this.noteIdx += 1;
+
+        if (this.noteIdx >= song.notes.length) {
+          this.noteIdx = 0;
+          this.songIdx = (this.songIdx + 1) % this.playlist.length;
+          this.nextNoteTime += 0.55; // Gentle breath between songs
+        }
+      }
+    }
+
+    stopSongScheduler(fadeOut = true) {
+      if (this.schedulerId) {
+        clearInterval(this.schedulerId);
+        this.schedulerId = null;
+      }
+      this.isPlaying = false;
+      if (fadeOut && this.musicBus && this.ctx) {
+        const now = this.ctx.currentTime;
+        this.musicBus.gain.cancelScheduledValues(now);
+        this.musicBus.gain.setTargetAtTime(0.0001, now, 0.09);
+      }
+      this.updateButtonVisual();
+    }
+
+    // ---- Interactive UI Sound Effects ----
+    playBell(freq, duration = 0.5, volume = 0.075, delay = 0) {
+      const ac = this.ensure();
+      if (!ac || !this.fxBus) return;
       const t0 = ac.currentTime + delay;
 
       const osc = ac.createOscillator();
@@ -72,13 +484,13 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
 
       overGain.gain.setValueAtTime(0.0001, t0);
-      overGain.gain.exponentialRampToValueAtTime(volume * 0.26, t0 + 0.01);
+      overGain.gain.exponentialRampToValueAtTime(volume * 0.25, t0 + 0.01);
       overGain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration * 0.55);
 
       osc.connect(gain);
       overtone.connect(overGain);
       overGain.connect(gain);
-      gain.connect(ac.destination);
+      gain.connect(this.fxBus);
 
       osc.start(t0);
       overtone.start(t0);
@@ -88,15 +500,14 @@
 
     playPeelSound() {
       const ac = this.ensure();
-      if (!ac) return;
-      // Soft filtered paper-peel brush + cheerful rising festive arpeggio
+      if (!ac || !this.fxBus) return;
       const t0 = ac.currentTime;
       const len = Math.floor(ac.sampleRate * 0.72);
       const buf = ac.createBuffer(1, len, ac.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < len; i++) {
         const env = Math.sin((i / len) * Math.PI);
-        data[i] = (Math.random() * 2 - 1) * env * 0.28;
+        data[i] = (Math.random() * 2 - 1) * env * 0.26;
       }
       const noise = ac.createBufferSource();
       noise.buffer = buf;
@@ -114,33 +525,41 @@
 
       noise.connect(filter);
       filter.connect(gain);
-      gain.connect(ac.destination);
+      gain.connect(this.fxBus);
       noise.start(t0);
-
-      // Gentle sleigh-chime motif as the dark-green tree emerges
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((f, idx) => this.playBell(f, 0.55, 0.055, 0.35 + idx * 0.11));
     }
 
     playOrnamentPop(index) {
-      const scale = [659.25, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.51];
-      const f = scale[index % scale.length];
-      this.playBell(f, 0.28, 0.036, 0);
+      // Gentle sparkle accents harmonized in G major while Jingle Bells plays
+      const gMajor = [783.99, 880.0, 987.77, 1174.66, 1318.51, 1567.98];
+      const f = gMajor[index % gMajor.length];
+      this.playBell(f, 0.22, 0.022, 0);
     }
 
     playMorphChord() {
-      // Magical sparkling music-box glissando when clicking the dark-green tree
+      // Magical G-major harp glissando transitioning into "We Wish You a Merry Christmas"
       const chord = [392.0, 493.88, 587.33, 739.99, 783.99, 987.77, 1174.66, 1567.98];
-      chord.forEach((f, i) => this.playBell(f, 1.35, 0.05, i * 0.065));
+      chord.forEach((f, i) => this.playBell(f, 1.25, 0.045, i * 0.055));
     }
 
     playRowUnfold(idx) {
-      const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
-      this.playBell(pentatonic[idx % pentatonic.length], 0.42, 0.032, 0);
+      // Soft delicate shimmer synced with the music without clashing
+      const gMajorPent = [783.99, 880.0, 987.77, 1174.66, 1318.51, 1567.98];
+      this.playBell(gMajorPent[idx % gMajorPent.length], 0.28, 0.018, 0);
     }
   }
 
   const audio = new FestiveAudio();
+
+  // Pause music cleanly if mobile browser / WeChat tab goes to background
+  document.addEventListener('visibilitychange', () => {
+    if (!audio.ctx) return;
+    if (document.hidden) {
+      audio.ctx.suspend().catch(() => {});
+    } else if (audio.enabled && audio.isPlaying) {
+      audio.ctx.resume().catch(() => {});
+    }
+  });
 
   // =========================================================================
   // Stage 3 Data: Ambient Background Poem & 9 Morphing Tree Rows (Video 2)
@@ -1021,6 +1440,9 @@
     state.ornamentSoundPlayed.clear();
     setPhaseClass('tree');
 
+    // Begin cheerful "Jingle Bells" Christmas music box as the dark-green tree blooms!
+    audio.startChristmasSong(0, false, 0.12);
+
     // After ornaments finish blooming, show gentle click prompt for the dark-green tree
     setTimeout(() => {
       if (state.phase === 'tree') {
@@ -1040,6 +1462,8 @@
     hintPillEl.classList.remove('tree-ready');
     canvas.style.cursor = 'default';
 
+    // Swell from Jingle Bells into a harp glissando + cozy "We Wish You a Merry Christmas" medley!
+    audio.stopSongScheduler(true);
     audio.playMorphChord();
 
     // Trigger deep dark-green night radial bloom from the clicked tree point
@@ -1128,6 +1552,9 @@
     nightBackdropEl.classList.add('visible');
     poemStageEl.classList.add('active');
 
+    // Launch warm lush "We Wish You a Merry Christmas" -> "Jingle Bells" looping Christmas medley
+    audio.startChristmasSong(1, true, 0.2);
+
     // Settle the 9 closed gift boxes softly from top to bottom
     const rows = Array.from(treeRowsEl.querySelectorAll('.tree-row'));
     rows.forEach((row, i) => {
@@ -1186,6 +1613,7 @@
 
   function resetToCursor() {
     clearPoemTimers();
+    audio.stopSongScheduler(true);
     state.phase = 'cursor';
     state.peelProgress = 0;
     state.peelAuto = false;
@@ -1450,6 +1878,7 @@
 
     if (state.phase === 'cursor') {
       if (isPointOnCursorTree(x, y)) {
+        audio.ensure(); // Unlock Web Audio synchronously on first touch/click (iOS/WeChat)
         state.dragging = true;
         state.dragStartProj = x * PEEL_NX + y * PEEL_NY;
         state.dragMoved = false;
@@ -1458,6 +1887,7 @@
       }
     } else if (state.phase === 'tree') {
       if (isPointOnCursorTree(x, y)) {
+        audio.ensure();
         startMorphToPoem(x, y);
       }
     }
